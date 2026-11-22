@@ -301,7 +301,7 @@ export function resetCaches() {
 // ==========================================================================
 
 export interface Args {
-  platform: 'firebase' | 'vercel';
+  platform: 'firebase' | 'supabase' | 'vercel' | 'none';
   strictness: 'enforced' | 'warnings' | 'permissive';
   features: string[];
   region: string;
