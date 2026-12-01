@@ -47,6 +47,7 @@ During setup, the wizard detects your entities and generates SQL migrations.
 - Adds **CHECK constraints** from the entity (see below)
 - Enables **Row Level Security (RLS)** and creates policies so rows are scoped by `auth.uid() = user_id`
 - Adds a trigger so `updated_at` is set automatically on every `UPDATE`
+- Adds an audit trigger (`set_audit_fields`, `SECURITY INVOKER`): `updated_by_id = auth.uid()` on every write. A direct PostgREST write (role `anon` / `authenticated`) cannot set creation metadata: INSERT stamps `created_by_id = auth.uid()` and `created_at = now()`, UPDATE keeps the original values. Trusted roles (`service_role`, `SECURITY DEFINER` RPCs, migrations) keep what they write (imports, explicit attribution, erasure)
 
 Output is written to `supabase/migrations/` as a timestamped `.sql` file.
 

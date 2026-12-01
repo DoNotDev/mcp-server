@@ -88,6 +88,14 @@ Call `complete_phase()` after each phase. It records progress and tells you what
 * **Composition > Customization:** Do not write custom CSS. Use `<Stack>`, `<Grid>`, and component props.
 * **Hardcode First:** In Phase 3, never use i18n. Validate the UI with real strings first.
 * **Zero Drift:** Your documentation is the **compiled code**. `lookup_symbol` shows the current reality.
+* **All state is a Zustand store from `createDoNotDevStore` (`@donotdev/core`). Never hand-roll state.** No module-level `let` + listeners + `useSyncExternalStore`, no context holding state. First use the store that already owns it: overlays (modals, sheets, the assistant chat) go through `useOverlayStore`, which closes them on navigation and makes them give way to each other; language, theme, consent, network, forms have their stores too (`search_framework('store')`). Missing field? Ask for it on the existing store. New state? A few lines:
+  ```ts
+  export const useCartUiStore = createDoNotDevStore({
+    name: 'shop-cart-ui', // app prefix
+    createStore: (set) => ({ open: false, setOpen: (open: boolean) => set({ open }) }),
+  });
+  ```
+  Singleton across chunks, devtools, optional persistence (`persistOptions`) and SSR-safe hydration come with it.
 
 ## Before You Start Coding
 
