@@ -28,22 +28,6 @@
 
 ---
 
-## Demo App - Canonical Reference
-
-**Before building anything, look at the demo app:** `packages/cli/templates/app-demo/`
-
-It demonstrates the correct way to use the framework:
-- Per-route layout switching via `PageMeta.preset` (landing - admin - docs)
-- SaaS pages as thin template wrappers (~5 lines each)
-- Component showcase with filterable grid and detail pages
-- Entity definition with `defineEntity()`
-- Zero custom CSS in page files
-- Auth-guarded routes alongside public routes
-
-**Copy from the demo app, then customize.** Don't invent patterns - the demo app IS the pattern.
-
----
-
 ## First Thing to Call: list_features()
 
 Call **`list_features()`** before designing or coding. It lists all framework packages with a one-line summary from each README (templates, core, ui, auth, billing, etc.). Use it so you don't reinvent what the framework already provides (blog, CRUD, billing, legal pages, etc.).

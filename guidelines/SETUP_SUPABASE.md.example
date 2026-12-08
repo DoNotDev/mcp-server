@@ -192,12 +192,6 @@ Both `createSupabaseHandler` and `createEdgeFunction` handle CORS, OPTIONS prefl
 ### Deploy Edge Functions
 
 ```bash
-supabase functions deploy
-```
-
-Or deploy everything with:
-
-```bash
 dndev deploy
 ```
 
@@ -269,8 +263,6 @@ The app talks to your Supabase project directly.
 ```bash
 dndev emu start
 ```
-
-Or install the [Supabase CLI](https://supabase.com/docs/guides/cli) and run `supabase start` for a local Postgres + Auth + Storage stack. Point `VITE_SUPABASE_URL` and keys to the local instance.
 
 ---
 
