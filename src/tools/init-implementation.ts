@@ -1,5 +1,3 @@
-// packages/mcp-server/src/tools/init-implementation.ts
-
 import { existsSync } from 'fs';
 
 import {
@@ -76,7 +74,6 @@ export function handler(args: Record<string, unknown> | undefined): ToolResult {
   const fromSpec = args?.from_spec;
   const force = args?.force;
 
-  // Runtime validation
   if (fromSpec !== undefined && typeof fromSpec !== 'boolean') {
     throw new Error('from_spec must be a boolean');
   }
@@ -85,7 +82,6 @@ export function handler(args: Record<string, unknown> | undefined): ToolResult {
   }
   if (sections !== undefined) assertSections(sections);
 
-  // Check if file already exists
   if (existsSync(IMPLEMENTATION_FILE) && !force) {
     const existing = readImplementation()!;
     const { stats } = parseProgress(existing);

@@ -1,5 +1,3 @@
-// packages/mcp-server/src/tools/list-features.ts
-
 import { join } from 'path';
 
 import { findNodeModules, PACKAGES, extractReadmeSummary } from '../config';

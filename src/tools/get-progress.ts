@@ -1,5 +1,3 @@
-// packages/mcp-server/src/tools/get-progress.ts
-
 import { readImplementation, parseProgress, expectString } from '../config';
 import type { ToolResult } from '../config';
 

@@ -1,13 +1,12 @@
-// packages/mcp-server/src/tools/get-guideline.ts
-
-import { existsSync, readFileSync, readdirSync, statSync } from 'fs';
-import { join, relative } from 'path';
+import { readFileSync } from 'fs';
+import { relative } from 'path';
 
 import {
   MCP_GUIDELINES_DIR,
   WAI_WAY_DIR,
   getPackageGuidelineDirs,
   escapeRegExp,
+  listMarkdownFiles,
   assertString,
   appendFrameworkRecoverHint,
 } from '../config';
@@ -30,51 +29,32 @@ export const definition = {
   },
 };
 
-function listMarkdownFiles(root: string, maxDepth: number): string[] {
-  const out: string[] = [];
-  if (!existsSync(root)) return out;
-  const walk = (dir: string, depth: number) => {
-    for (const name of readdirSync(dir)) {
-      const p = join(dir, name);
-      try {
-        const st = statSync(p);
-        if (st.isDirectory()) {
-          if (depth < maxDepth) walk(p, depth + 1);
-          continue;
-        }
-        if (name.endsWith('.md') || name.endsWith('.md.example')) out.push(p);
-      } catch {
-        /* skip */
-      }
-    }
-  };
-  walk(root, 0);
-  return out;
+/** Text under the first `##`+ heading containing `section`, sub-headings included. */
+function findSection(content: string, section: string): string | null {
+  const heading = content.match(
+    new RegExp(`^(#{2,})\\s+.*${escapeRegExp(section)}.*$`, 'im')
+  );
+  if (!heading) return null;
+  const body = content.slice(heading.index! + heading[0].length);
+  const next = body.search(new RegExp(`^#{2,${heading[1]!.length}}\\s`, 'm'));
+  return (next === -1 ? body : body.slice(0, next)).trim();
 }
 
 export function handler(args: Record<string, unknown> | undefined): ToolResult {
   assertString(args?.topic, 'topic');
   const fullTopic = args?.topic;
   const [topic, section] = fullTopic.split(':');
-  const sources: Array<{ dir: string; type: string }> = [
-    { dir: MCP_GUIDELINES_DIR, type: 'MCP' },
-    { dir: WAI_WAY_DIR, type: 'WAI-WAY' },
-    ...getPackageGuidelineDirs().map((d) => ({
-      dir: d.dir,
+  const sources: Array<{ dir: string; type: string; depth: number }> = [
+    { dir: MCP_GUIDELINES_DIR, type: 'MCP', depth: 2 },
+    { dir: WAI_WAY_DIR, type: 'WAI-WAY', depth: 3 },
+    ...getPackageGuidelineDirs().map(({ dir }) => ({
+      dir,
       type: 'GUIDELINE',
+      depth: 0,
     })),
   ];
   for (const source of sources) {
-    if (!existsSync(source.dir)) continue;
-    let paths: string[];
-    if (source.dir === WAI_WAY_DIR) paths = listMarkdownFiles(source.dir, 3);
-    else if (source.dir === MCP_GUIDELINES_DIR)
-      paths = listMarkdownFiles(source.dir, 2);
-    else
-      paths = readdirSync(source.dir)
-        .filter((f) => f.endsWith('.md') || f.endsWith('.md.example'))
-        .map((f) => join(source.dir, f));
-    for (const filePath of paths) {
+    for (const filePath of listMarkdownFiles(source.dir, source.depth)) {
       const file = relative(source.dir, filePath) || filePath;
       if (topic && file.toLowerCase().includes(topic.toLowerCase())) {
         const content = readFileSync(filePath, 'utf-8');
@@ -88,16 +68,13 @@ export function handler(args: Record<string, unknown> | undefined): ToolResult {
             ],
           };
         }
-        const escapedSection = escapeRegExp(section);
-        const match = content.match(
-          new RegExp(`##\\s+.*${escapedSection}.*\\n([\\s\\S]*?)(?=##|$)`, 'i')
-        );
-        if (match && match[1]) {
+        const sectionText = findSection(content, section);
+        if (sectionText) {
           return {
             content: [
               {
                 type: 'text',
-                text: `[${source.type}] ${topic} > ${section}:\n\n${match[1].trim()}`,
+                text: `[${source.type}] ${topic} > ${section}:\n\n${sectionText}`,
               },
             ],
           };

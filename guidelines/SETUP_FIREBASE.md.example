@@ -60,7 +60,7 @@ Go to the Firebase Console and enable:
 ## Step 4: Test Locally
 
 ```bash
-dndev emu start
+dndev emu
 ```
 
 Select services: Auth + Firestore + Functions. This starts Firebase emulators so you can develop without touching production.
@@ -175,7 +175,7 @@ STRIPE_WEBHOOK_SECRET=whsec_...
 GITHUB_CLIENT_SECRET=...
 ```
 
-**Which function gets which secret is declared in code**: `defineSecret('X')` + `secrets: [x]` in the function's options. The build writes those bindings into `functions/functions.yaml` and `dndev deploy` pushes exactly those (changed values only). Framework functions declare theirs; `createExchangeToken(['github'])` / `createRefreshToken(['github'])` declare `{PROVIDER}_CLIENT_SECRET` for the listed providers. `{PROVIDER}_CLIENT_ID` is plain config and stays in `functions/.env`. See [ENV_SETUP.md](./ENV_SETUP.md).
+**Which function gets which secret is declared in code**: `defineSecret('X')` + `secrets: [x]` in the function's options. The build writes those bindings into `functions/functions.yaml` and `dndev deploy` pushes exactly those (changed values only). Framework functions declare theirs; `createExchangeToken(['github'])` / `createRefreshToken(['github'])` / `createDisconnect(['github'])` declare `{PROVIDER}_CLIENT_SECRET` for the listed providers. The plain `disconnect` binds no secret: it deletes the connection but cannot revoke at a provider that asks for one. `{PROVIDER}_CLIENT_ID` is plain config and stays in `functions/.env`. See [ENV_SETUP.md](./ENV_SETUP.md).
 
 Then sync to your runtime and CI/CD:
 
@@ -212,4 +212,4 @@ See [ENV_SETUP.md → Secrets Philosophy](./ENV_SETUP.md#secrets-philosophy) for
 
 ---
 
-**`dndev coach` → fill .env → `dndev setup` → download service account key → enable Auth + Firestore → `dndev emu start` → `dndev deploy`. That's it.**
+**`dndev coach` → fill .env → `dndev setup` → download service account key → enable Auth + Firestore → `dndev emu` → `dndev deploy`. That's it.**

@@ -1,5 +1,3 @@
-// packages/mcp-server/src/tools/setup-coach.ts
-
 import {
   MCP_GUIDELINES_DIR,
   readGuideFile,

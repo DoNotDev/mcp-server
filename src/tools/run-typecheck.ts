@@ -1,5 +1,3 @@
-// packages/mcp-server/src/tools/run-typecheck.ts
-
 import { PROJECT_ROOT, expectString } from '../config';
 import type { ToolResult } from '../config';
 
@@ -31,7 +29,6 @@ export async function handler(
   const cmdArgs = ['tc'];
   if (pkg) cmdArgs.push(pkg);
 
-  // Try 'dn' (internal CLI) first, fall back to 'dndev' (public CLI)
   let cmd = 'dn';
   try {
     execFileSync('dn', ['--version'], {
@@ -62,11 +59,10 @@ export async function handler(
     const output = execFileSync(cmd, cmdArgs, {
       cwd: PROJECT_ROOT,
       encoding: 'utf8',
-      env: { ...process.env, FORCE_COLOR: '0' }, // no ANSI colors
+      env: { ...process.env, FORCE_COLOR: '0' },
       stdio: ['ignore', 'pipe', 'pipe'],
     });
 
-    // Parse RESULT line
     const resultLine = output.split('\n').find((l) => l.startsWith('RESULT:'));
     return {
       content: [
@@ -77,7 +73,6 @@ export async function handler(
       ],
     };
   } catch (err: unknown) {
-    // execFileSync throws on non-zero exit — stdout/stderr in err.stdout/err.stderr
     const execErr = err as { stdout?: string; stderr?: string };
     const output = (execErr.stdout ?? '') + (execErr.stderr ?? '');
     return {

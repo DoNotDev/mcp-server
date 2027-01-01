@@ -1,5 +1,3 @@
-// packages/mcp-server/src/tools/record-lesson.ts
-
 import { existsSync, readFileSync } from 'fs';
 
 import {
@@ -49,7 +47,6 @@ export function handler(args: Record<string, unknown> | undefined): ToolResult {
       ? ` [Phase ${protocol.currentPhase}: ${protocol.phaseName}]`
       : '';
 
-  // Evidence gate: check if a similar lesson already exists
   const existing = existsSync(LESSONS_FILE)
     ? readFileSync(LESSONS_FILE, 'utf-8')
     : '';
@@ -58,13 +55,12 @@ export function handler(args: Record<string, unknown> | undefined): ToolResult {
     .split(/\s+/)
     .filter((w) => w.length > 4);
   const duplicateLines = existing.split('\n').filter((line) => {
-    if (!line.startsWith('- [')) return false;
+    if (lessonWords.length === 0 || !line.startsWith('- [')) return false;
     const lower = line.toLowerCase();
     const matchCount = lessonWords.filter((w) => lower.includes(w)).length;
     return matchCount >= Math.min(3, lessonWords.length);
   });
 
-  // Cross-reference captain-log for corroboration
   const log = readCaptainLog();
   const relevantSessions = log.sessions.filter((s) => {
     if (tags && tags.length > 0 && s.module) {

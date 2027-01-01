@@ -1,5 +1,3 @@
-// packages/mcp-server/src/tools/start-phase.ts
-
 import { existsSync } from 'fs';
 import { join } from 'path';
 
@@ -22,6 +20,7 @@ import {
   expectString,
 } from '../config';
 import type { ToolResult } from '../config';
+import { DENIED_PROPS, HTML_ALTERNATIVES } from '../conventions';
 
 export const definition = {
   name: 'start_phase',
@@ -46,7 +45,6 @@ export const definition = {
 };
 
 export function handler(args: Record<string, unknown> | undefined): ToolResult {
-  // Safety net: flush any stale data from an abandoned previous session
   flushSessionToCaptainLog();
 
   assertNumber(args?.phase, 'phase');
@@ -78,20 +76,16 @@ export function handler(args: Record<string, unknown> | undefined): ToolResult {
     };
   }
 
-  // Load blueprint + agent def
   const blueprint = readGuideFile(
     join(waiWayDir, 'blueprints'),
     phase.blueprint
   );
   const agentDef = readGuideFile(join(waiWayDir, 'agents'), phase.agentFile);
 
-  // Load context map
   const ctx = loadContextForPhase(waiWayDir, phaseId);
 
-  // Load lessons (filtered by phase + module tags)
   const lessons = readLessons({ phase: phaseId, module: module });
 
-  // Update protocol
   const protocol = getProtocol();
   protocol.version = PROTOCOL_VERSION;
   protocol.currentPhase = phase.id;
@@ -106,7 +100,6 @@ export function handler(args: Record<string, unknown> | undefined): ToolResult {
   protocol.lessonsScored = undefined;
   saveProtocol(protocol);
 
-  // Build response
   const parts: string[] = [
     `# Phase ${phase.id}: ${phase.name}`,
     `**Agent:** ${phase.agent}`,
@@ -114,7 +107,6 @@ export function handler(args: Record<string, unknown> | undefined): ToolResult {
 
   if (module) parts.push(`**Module:** ${module}`);
 
-  // Macro summary — project state at a glance
   const completedList = protocol.completedPhases.sort().map((id) => {
     const p = PHASES.find((ph) => ph.id === id);
     return p ? p.name : `${id}`;
@@ -151,12 +143,10 @@ export function handler(args: Record<string, unknown> | undefined): ToolResult {
   if (blueprint) parts.push(`\n---\n## Blueprint\n\n${blueprint}`);
   if (agentDef) parts.push(`\n---\n## Agent Definition\n\n${agentDef}`);
 
-  // Lessons from previous sessions (filtered by phase + module)
   if (lessons.trim().length > 20) {
     parts.push(`\n---\n## Lessons (Filtered)\n\n${lessons}`);
   }
 
-  // Implementation progress (cross-session continuity)
   if (implContent) {
     const { stats, filtered } = parseProgress(implContent, `Phase ${phaseId}`);
     parts.push(
@@ -174,7 +164,6 @@ export function handler(args: Record<string, unknown> | undefined): ToolResult {
     );
   }
 
-  // Enforcement reminders
   const trackedSymbols =
     protocol.lookedUpSymbols.length > 0
       ? protocol.lookedUpSymbols.join(', ')
@@ -189,7 +178,6 @@ export function handler(args: Record<string, unknown> | undefined): ToolResult {
     `- Tracked symbols so far: ${trackedSymbols}`,
   ];
 
-  // Phase 3+ gets strict convention enforcement rules
   if (phaseId >= 3) {
     enforcementRules.push(
       ``,
@@ -197,15 +185,18 @@ export function handler(args: Record<string, unknown> | undefined): ToolResult {
       `These are checked by \`complete_phase\` and WILL BLOCK completion in enforced mode:`,
       ``,
       `**NO native HTML elements.** The following tags are forbidden in @donotdev files:`,
-      `\`<div>\` \`<span>\` \`<p>\` \`<h1-6>\` \`<button>\` \`<a>\` \`<input>\` \`<textarea>\` \`<select>\` \`<form>\` \`<table>\` \`<tr>\` \`<td>\` \`<th>\` \`<ul>\` \`<ol>\` \`<li>\` \`<img>\` \`<section>\` \`<nav>\` \`<header>\` \`<footer>\``,
-      `Use instead: Stack, Card, Section, Box, Text, Button, Link, TextInput, Select, Form, DataTable, List, Image, Navigation, Header, Footer`,
+      ...Object.entries(HTML_ALTERNATIVES).map(
+        ([tag, { use, from }]) => `- \`<${tag}>\` → ${use} (${from})`
+      ),
       ``,
       `**NO custom CSS files.** Never create \`.css\`, \`.module.css\`, \`.scss\`, \`.sass\`, or \`.less\` files. Use variant props, theme tokens, and framework layout.`,
       ``,
       `**NO custom component files.** Do not create files in \`components/\`. Compose pages using framework components. If a component is missing, say what you need and STOP.`,
       ``,
       `**NO inventing props.** Only use props returned by \`lookup_symbol()\`. Common hallucination traps:`,
-      `\`size\` \`tone\` \`color\` \`padding\` \`margin\` \`spacing\` \`columns\` \`background\` \`fields\` — NONE of these exist.`,
+      ...DENIED_PROPS.map(
+        ({ components, message }) => `- ${components.join(', ')}: ${message}`
+      ),
       ``,
       `**NO Tailwind utilities.** Do not use \`bg-\`, \`text-\`, \`p-\`, \`m-\`, \`flex\`, \`grid\`, \`w-\`, \`h-\`, etc. in className.`
     );
@@ -213,7 +204,6 @@ export function handler(args: Record<string, unknown> | undefined): ToolResult {
 
   parts.push(...enforcementRules);
 
-  // Skill recommendations per phase
   const skillRecs: Record<number, string[]> = {
     0: [],
     1: [],
@@ -234,7 +224,6 @@ export function handler(args: Record<string, unknown> | undefined): ToolResult {
     );
   }
 
-  // Project args
   const projectArgs = loadArgs();
   parts.push(
     `\n---\n## Project Args`,
@@ -244,7 +233,6 @@ export function handler(args: Record<string, unknown> | undefined): ToolResult {
     `- **Region:** ${projectArgs.region}`
   );
 
-  // Phase-relevant gotchas
   const gotchas = getGotchasForPhase(phaseId, projectArgs.features);
   if (gotchas) {
     parts.push(`\n---\n## Gotchas (Phase ${phaseId})\n\n${gotchas}`);

@@ -71,7 +71,7 @@ Get TypeScript types for any DoNotDev symbol. Reads actual `.d.ts` files. **Trac
 
 ```
 Input:  { "symbol": "DataTable" }
-Output: Full DataTableProps interface with JSDoc from @donotdev/crud
+Output: Full DataTableProps interface with JSDoc from @donotdev/components
 ```
 
 #### `get_guideline`

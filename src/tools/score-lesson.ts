@@ -1,5 +1,3 @@
-// packages/mcp-server/src/tools/score-lesson.ts
-
 import { scoreLesson, trackLessonScored, assertString } from '../config';
 import type { ToolResult } from '../config';
 

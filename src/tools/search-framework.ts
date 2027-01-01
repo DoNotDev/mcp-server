@@ -1,7 +1,5 @@
-// packages/mcp-server/src/tools/search-framework.ts
-
-import { existsSync, readFileSync, readdirSync, statSync } from 'fs';
-import { join, relative } from 'path';
+import { readFileSync } from 'fs';
+import { relative } from 'path';
 
 import {
   MCP_GUIDELINES_DIR,
@@ -9,6 +7,7 @@ import {
   getPackageGuidelineDirs,
   findNodeModules,
   getSymbolIndex,
+  listMarkdownFiles,
   assertString,
   appendFrameworkRecoverHint,
 } from '../config';
@@ -27,53 +26,24 @@ export const definition = {
   },
 };
 
-function scanMarkdownTree(
-  root: string,
-  label: string,
-  query: string,
-  results: string[],
-  maxDepth: number
-) {
-  if (!existsSync(root)) return;
-  const walk = (dir: string, depth: number) => {
-    if (!existsSync(dir)) return;
-    for (const name of readdirSync(dir)) {
-      const p = join(dir, name);
-      try {
-        const st = statSync(p);
-        if (st.isDirectory()) {
-          if (depth < maxDepth) walk(p, depth + 1);
-          continue;
-        }
-        if (name.endsWith('.md') || name.endsWith('.md.example')) {
-          if (readFileSync(p, 'utf-8').toLowerCase().includes(query)) {
-            const rel = relative(root, p);
-            results.push(`[${label}] ${rel}`);
-          }
-        }
-      } catch {
-        /* skip */
-      }
-    }
-  };
-  walk(root, 0);
-}
-
 export function handler(args: Record<string, unknown> | undefined): ToolResult {
   assertString(args?.query, 'query');
   const query = args?.query.toLowerCase();
   const results: string[] = [];
 
-  scanMarkdownTree(MCP_GUIDELINES_DIR, 'MCP', query, results, 2);
-  scanMarkdownTree(WAI_WAY_DIR, 'WAI-WAY', query, results, 3);
-
-  for (const { dir, pkg } of getPackageGuidelineDirs()) {
-    const mdFiles = readdirSync(dir).filter(
-      (f) => f.endsWith('.md') || f.endsWith('.md.example')
-    );
-    for (const file of mdFiles) {
-      if (readFileSync(join(dir, file), 'utf-8').toLowerCase().includes(query))
-        results.push(`[GUIDELINE] ${pkg}/${file}`);
+  const sources = [
+    { dir: MCP_GUIDELINES_DIR, prefix: '[MCP] ', depth: 2 },
+    { dir: WAI_WAY_DIR, prefix: '[WAI-WAY] ', depth: 3 },
+    ...getPackageGuidelineDirs().map(({ dir, pkg }) => ({
+      dir,
+      prefix: `[GUIDELINE] ${pkg}/`,
+      depth: 0,
+    })),
+  ];
+  for (const { dir, prefix, depth } of sources) {
+    for (const file of listMarkdownFiles(dir, depth)) {
+      if (readFileSync(file, 'utf-8').toLowerCase().includes(query))
+        results.push(`${prefix}${relative(dir, file)}`);
     }
   }
 

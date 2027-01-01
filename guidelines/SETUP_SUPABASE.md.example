@@ -261,7 +261,7 @@ The app talks to your Supabase project directly.
 **Local emulation:**
 
 ```bash
-dndev emu start
+dndev emu
 ```
 
 ---

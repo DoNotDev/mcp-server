@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// packages/mcp-server/src/index.ts
 
 import { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
@@ -15,8 +14,6 @@ import {
   trackToolCall,
   findNodeModules,
 } from './config';
-
-// --- Tool modules ---
 import * as approvePhase from './tools/approve-phase';
 import * as completePhase from './tools/complete-phase';
 import * as getGuideline from './tools/get-guideline';
@@ -35,13 +32,11 @@ import * as setupCoach from './tools/setup-coach';
 import * as startPhase from './tools/start-phase';
 import * as updateProgress from './tools/update-progress';
 
-// Handle --version / -v before anything else
 if (process.argv.includes('--version') || process.argv.includes('-v')) {
   console.log(PKG_VERSION);
   process.exit(0);
 }
 
-// --- Tool Registry ---
 const tools = [
   startPhase,
   completePhase,
@@ -84,14 +79,11 @@ const NODEMODULES_EXEMPT = new Set([
   'get_progress',
 ]);
 
-// --- Flush session data + cached protocol when MCP server process exits ---
 process.on('exit', () => {
   try {
     flushSessionToCaptainLog();
     flushProtocol();
-  } catch {
-    /* best-effort on exit */
-  }
+  } catch {}
 });
 process.on('SIGINT', () => {
   process.exit(0);
@@ -100,7 +92,6 @@ process.on('SIGTERM', () => {
   process.exit(0);
 });
 
-// --- Server ---
 const server = new Server(
   { name: 'donotdev-mcp', version: PKG_VERSION },
   { capabilities: { tools: {} } }
@@ -114,7 +105,6 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
   try {
     const { name, arguments: args } = request.params;
 
-    // Track every tool call during active phase (lightweight — just counter increment)
     if (name !== 'start_phase' && name !== 'approve_phase') {
       trackToolCall(name);
     }

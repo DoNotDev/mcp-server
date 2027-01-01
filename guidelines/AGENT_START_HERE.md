@@ -86,7 +86,7 @@ Call `complete_phase()` after each phase. It records progress and tells you what
 Check that the user has completed environment setup:
 1. Firebase configured? (`.env` has `VITE_FIREBASE_API_KEY` filled in)
 2. Service account key exists? (`service-account-key.json` in app root)
-3. Emulators work? (`dndev emu start` runs without errors)
+3. Emulators work? (`dndev emu` runs without errors)
 
 If not, coach them: "Run `dndev coach` to see what to configure, fill in the .env values, then run `dndev setup`."
 

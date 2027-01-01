@@ -1,5 +1,3 @@
-// packages/mcp-server/src/tools/complete-phase.ts
-
 import { existsSync } from 'fs';
 
 import {
@@ -8,8 +6,6 @@ import {
   getProtocol,
   saveProtocol,
   safePath,
-  checkFileConventions,
-  checkSymbolUsage,
   checkCoverageGate,
   loadContextForPhase,
   loadArgs,
@@ -20,6 +16,7 @@ import {
   expectStringArray,
 } from '../config';
 import type { ToolResult } from '../config';
+import { checkFileConventions, checkSymbolUsage } from '../conventions';
 
 export const definition = {
   name: 'complete_phase',
@@ -56,7 +53,6 @@ export function handler(args: Record<string, unknown> | undefined): ToolResult {
     };
   }
 
-  // Allow re-submission: if agent made changes after review, let them re-complete
   if (protocol.pendingReview) {
     protocol.pendingReview = false;
     saveProtocol(protocol);
@@ -72,12 +68,10 @@ export function handler(args: Record<string, unknown> | undefined): ToolResult {
       ? expectStringArray(args.files, 'files')
       : [];
 
-  // --- Validation (inline, replaces separate validate_phase) ---
   const validationIssues: string[] = [];
   const safeFiles: { original: string; resolved: string }[] = [];
 
   if (files.length > 0) {
-    // Resolve and validate all file paths
     for (const file of files) {
       const resolved = safePath(file);
       if (!resolved) {
@@ -89,7 +83,6 @@ export function handler(args: Record<string, unknown> | undefined): ToolResult {
       safeFiles.push({ original: file, resolved });
     }
 
-    // 1. Convention checks on each file
     for (const sf of safeFiles) {
       const issues = checkFileConventions(sf.resolved);
       if (issues.length > 0) {
@@ -100,7 +93,6 @@ export function handler(args: Record<string, unknown> | undefined): ToolResult {
       }
     }
 
-    // 2. Symbol usage check
     const symbolWarnings = checkSymbolUsage(
       safeFiles.map((sf) => sf.resolved),
       protocol.lookedUpSymbols
@@ -110,7 +102,6 @@ export function handler(args: Record<string, unknown> | undefined): ToolResult {
       validationIssues.push(...symbolWarnings.map((w) => `- ${w}`));
     }
 
-    // 2b. CSS file detection — agents should never create custom CSS
     const cssFiles = safeFiles.filter((sf) =>
       /\.(css|module\.css|scss|sass|less)$/.test(sf.resolved)
     );
@@ -124,14 +115,12 @@ export function handler(args: Record<string, unknown> | undefined): ToolResult {
     }
   }
 
-  // 3. Coverage gate — reject if coverage dropped
   const coverageResult = checkCoverageGate();
   if (coverageResult) {
     validationIssues.push(`\n### Test Coverage`);
     validationIssues.push(coverageResult);
   }
 
-  // 4. Check done_when criteria from context map
   const waiWayDir = existsSync(WAI_WAY_DIR) ? WAI_WAY_DIR : null;
   if (waiWayDir) {
     const ctx = loadContextForPhase(waiWayDir, completedPhase);
@@ -146,7 +135,6 @@ export function handler(args: Record<string, unknown> | undefined): ToolResult {
     }
   }
 
-  // If blocking issues found, behavior depends on args.strictness
   const projectArgs = loadArgs();
   const hasBlockingIssues = validationIssues.some(
     (i) =>
@@ -156,7 +144,6 @@ export function handler(args: Record<string, unknown> | undefined): ToolResult {
   );
 
   if (hasBlockingIssues && projectArgs.strictness === 'enforced') {
-    // Enforced: block completion until issues are fixed
     const parts = [
       `## Validation Failed: Phase ${completedPhase} (${completedName})${moduleTag}`,
       ``,
@@ -172,16 +159,6 @@ export function handler(args: Record<string, unknown> | undefined): ToolResult {
     return { content: [{ type: 'text', text: parts.join('\n') }] };
   }
 
-  if (hasBlockingIssues && projectArgs.strictness === 'warnings') {
-    // Warnings: report issues but allow completion
-    validationIssues.unshift(
-      `\n### Warnings (non-blocking)`,
-      `**Strictness:** warnings — issues reported but phase can proceed.`
-    );
-  }
-  // Permissive: skip convention checks entirely (validationIssues still logged but never block)
-
-  // Record lesson if provided
   const lesson =
     args?.lesson != null
       ? expectString(args.lesson, 'lesson')
@@ -194,7 +171,6 @@ export function handler(args: Record<string, unknown> | undefined): ToolResult {
     appendLesson(lesson, phaseTag);
   }
 
-  // Store log data for captain's log (written on approve)
   const summary =
     args?.summary != null
       ? expectString(args.summary, 'summary')
@@ -209,18 +185,21 @@ export function handler(args: Record<string, unknown> | undefined): ToolResult {
       : 'passed',
   };
 
-  // Set pending review — do NOT auto-advance
   protocol.pendingReview = true;
   saveProtocol(protocol);
 
-  // Build review summary
   const symbolCount = protocol.lookedUpSymbols.length;
   const nextPhase = PHASES.find((p) => p.id === completedPhase + 1);
   const nextInfo = nextPhase
     ? `Next: Phase ${nextPhase.id} (${nextPhase.name})`
     : 'This was the final phase.';
 
-  // Implementation progress stats
+  const validationLabel = hasBlockingIssues
+    ? `ISSUES FOUND, not blocking (strictness: ${projectArgs.strictness})`
+    : files.length > 0
+      ? 'PASSED'
+      : 'No files provided (skipped)';
+
   let implLine = '';
   const implContent = readImplementation();
   if (implContent) {
@@ -231,10 +210,11 @@ export function handler(args: Record<string, unknown> | undefined): ToolResult {
   const parts = [
     `## Phase ${completedPhase} (${completedName})${moduleTag} — Ready for Review`,
     ``,
-    `**Validation:** ${files.length > 0 ? 'PASSED' : 'No files provided (skipped)'}`,
+    `**Validation:** ${validationLabel}`,
     `**Symbols looked up:** ${symbolCount} (${protocol.lookedUpSymbols.join(', ') || 'none'})`,
     implLine,
     lesson ? `**Lesson recorded:** ${lesson}` : '',
+    ...validationIssues,
     ``,
     `### User Review Required`,
     ``,

@@ -1,5 +1,3 @@
-// packages/mcp-server/src/tools/approve-phase.ts
-
 import {
   PHASES,
   getProtocol,
@@ -37,7 +35,6 @@ export function handler(): ToolResult {
   const completedPhase = protocol.currentPhase;
   const completedName = protocol.phaseName;
 
-  // Write captain's log entry with enriched KPIs
   const log = readCaptainLog();
   addLogEntry({
     id: log.sessions.length + 1,
@@ -65,7 +62,6 @@ export function handler(): ToolResult {
     validation: protocol.pendingLogData?.validation,
   });
 
-  // Mark completed
   if (!protocol.completedPhases.includes(completedPhase)) {
     protocol.completedPhases.push(completedPhase);
   }
@@ -87,7 +83,6 @@ export function handler(): ToolResult {
     ? `Next: call start_phase(${nextPhase.id}) to begin ${nextPhase.name}.`
     : 'All phases complete. App is ready.';
 
-  // Update implementation.md phase marker
   if (nextPhase) {
     updateImplementationPhase(nextPhase.id, nextPhase.name);
   }

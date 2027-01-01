@@ -1,5 +1,3 @@
-// packages/mcp-server/src/tools/update-progress.ts
-
 import {
   readImplementation,
   writeImplementation,
@@ -60,27 +58,15 @@ export function handler(args: Record<string, unknown> | undefined): ToolResult {
 
   const lines = content.split('\n');
   const matchLower = itemMatch.toLowerCase();
-  let matched = false;
-  let matchedLine = '';
+  const matches = lines.flatMap((line, i) =>
+    /^\s*- \[[ x]\]/i.test(line) && line.toLowerCase().includes(matchLower)
+      ? [i]
+      : []
+  );
+  const index =
+    matches.find((i) => /^\s*- \[x\]/i.test(lines[i]!) !== done) ?? matches[0];
 
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i]!;
-    if (
-      /^\s*- \[[ x]\]/i.test(line) &&
-      line.toLowerCase().includes(matchLower)
-    ) {
-      if (done) {
-        lines[i] = line.replace(/- \[ \]/, '- [x]');
-      } else {
-        lines[i] = line.replace(/- \[x\]/i, '- [ ]');
-      }
-      matchedLine = lines[i]!;
-      matched = true;
-      break;
-    }
-  }
-
-  if (!matched) {
+  if (index === undefined) {
     return {
       content: [
         {
@@ -92,18 +78,24 @@ export function handler(args: Record<string, unknown> | undefined): ToolResult {
     };
   }
 
-  // Update timestamp
+  const before = lines[index]!;
+  lines[index] = done
+    ? before.replace(/- \[ \]/, '- [x]')
+    : before.replace(/- \[x\]/i, '- [ ]');
+  const matchedLine = lines[index]!;
+  const already =
+    matchedLine === before ? `Already ${done ? 'ticked' : 'unticked'}` : 'Updated';
+
   let updated = lines.join('\n');
   updated = updated.replace(
     /\*\*Last updated:\*\*\s*.*/,
     `**Last updated:** ${new Date().toISOString()}`
   );
 
-  // Append note if provided
   if (note) {
     const noteEntry = `- ${note}`;
     if (updated.includes('## Notes')) {
-      updated = updated.replace('## Notes', `## Notes\n${noteEntry}`);
+      updated = updated.replace('## Notes', () => `## Notes\n${noteEntry}`);
     } else {
       updated += `\n## Notes\n${noteEntry}\n`;
     }
@@ -116,7 +108,7 @@ export function handler(args: Record<string, unknown> | undefined): ToolResult {
     content: [
       {
         type: 'text',
-        text: `Updated: ${matchedLine.trim()}\nProgress: ${stats.done}/${stats.total} (${stats.percent}%)`,
+        text: `${already}: ${matchedLine.trim()}\nProgress: ${stats.done}/${stats.total} (${stats.percent}%)`,
       },
     ],
   };

@@ -1,6 +1,3 @@
-// packages/mcp-server/src/config.ts
-// Shared state, constants, types, and helpers for all MCP tool handlers.
-
 import {
   readFileSync,
   existsSync,
@@ -13,9 +10,6 @@ import {
 import { join, dirname, resolve, normalize, sep, basename } from 'path';
 import { fileURLToPath } from 'url';
 
-// ==========================================================================
-// TYPES
-// ==========================================================================
 
 export interface ToolResult {
   [x: string]: unknown;
@@ -23,9 +17,6 @@ export interface ToolResult {
   isError?: boolean;
 }
 
-// ==========================================================================
-// PACKAGE VERSION
-// ==========================================================================
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 /** Root of the published `@donotdev/mcp-server` package (contains `wai-way/`, `guidelines/`). */
@@ -42,14 +33,10 @@ export function appendFrameworkRecoverHint(message: string): string {
   return `${message}\n\nIf framework docs are missing, run \`bun install\` in your project root. The framework is open source: ${FRAMEWORK_REPO_URL}`;
 }
 
-// ==========================================================================
-// CONSTANTS
-// ==========================================================================
 
 export const PROTOCOL_VERSION = 2;
 const MAX_NODE_MODULES_DEPTH = 10;
 
-// --- Project Root Discovery ---
 
 /** Walk up from cwd looking for AGENTS.md, .dndev/, or package.json to find project root */
 function findProjectRoot(): string {
@@ -71,7 +58,6 @@ function findProjectRoot(): string {
 
 export const PROJECT_ROOT = findProjectRoot();
 
-// --- Constants (derived from project root) ---
 export const PROTOCOL_DIR = join(PROJECT_ROOT, '.dndev');
 export const PROTOCOL_FILE = join(PROTOCOL_DIR, 'protocol.json');
 export const LESSONS_FILE = join(PROTOCOL_DIR, 'LESSONS.md');
@@ -79,18 +65,12 @@ export const IMPLEMENTATION_FILE = join(PROTOCOL_DIR, 'implementation.md');
 export const CAPTAIN_LOG_FILE = join(PROTOCOL_DIR, 'captain-log.json');
 export const ARGS_FILE = join(PROTOCOL_DIR, 'args.json');
 
-// --- WAI-WAY + MCP-shipped guidelines (SSOT) ---
-// WAI-WAY blueprints ship inside `@donotdev/mcp-server` — not under the consumer repo `guides/`.
 export const WAI_WAY_DIR = join(MCP_PACKAGE_ROOT, 'wai-way');
 /** Setup + agent quickstart markdown shipped with the MCP package (`SETUP_*.md.example`, etc.). */
 export const MCP_GUIDELINES_DIR = join(MCP_PACKAGE_ROOT, 'guidelines');
 
 export const IS_MONOREPO = existsSync(join(PROJECT_ROOT, 'packages', 'cli'));
 
-// --- Package Guidelines Resolution ---
-// Each package can own guidelines in a `guidelines/` directory.
-// Monorepo: packages/*/guidelines/ and packages/*/*/guidelines/ (nested like features/crud)
-// Consumer: node_modules/@donotdev/*/guidelines/
 export function getPackageGuidelineDirs(): Array<{ dir: string; pkg: string }> {
   const dirs: Array<{ dir: string; pkg: string }> = [];
   if (IS_MONOREPO) {
@@ -98,11 +78,9 @@ export function getPackageGuidelineDirs(): Array<{ dir: string; pkg: string }> {
     if (existsSync(packagesDir)) {
       for (const entry of readdirSync(packagesDir)) {
         const entryPath = join(packagesDir, entry);
-        // Direct: packages/core/guidelines/
         const guidelinesDir = join(entryPath, 'guidelines');
         if (existsSync(guidelinesDir))
           dirs.push({ dir: guidelinesDir, pkg: entry });
-        // Nested: packages/features/crud/guidelines/
         const pkgJson = join(entryPath, 'package.json');
         if (!existsSync(pkgJson)) {
           try {
@@ -112,7 +90,6 @@ export function getPackageGuidelineDirs(): Array<{ dir: string; pkg: string }> {
                 dirs.push({ dir: subGuidelines, pkg: sub });
             }
           } catch {
-            /* not a directory */
           }
         }
       }
@@ -132,9 +109,6 @@ export function getPackageGuidelineDirs(): Array<{ dir: string; pkg: string }> {
   return dirs;
 }
 
-// ==========================================================================
-// WAI-WAY PHASES
-// ==========================================================================
 
 export const PHASES = [
   {
@@ -174,9 +148,6 @@ export const PHASES = [
   },
 ] as const;
 
-// ==========================================================================
-// PROTOCOL STATE
-// ==========================================================================
 
 export interface Protocol {
   version: number;
@@ -223,7 +194,6 @@ export function getProtocol(): Protocol {
     completedPhases: [],
     lookedUpSymbols: [],
   });
-  // Try main file, then .tmp fallback (crash recovery)
   for (const path of [PROTOCOL_FILE, PROTOCOL_FILE + '.tmp']) {
     if (!existsSync(path)) continue;
     try {
@@ -257,7 +227,7 @@ export function atomicWriteSync(filePath: string, data: string) {
 /** Flush cached protocol to disk (called on exit + phase boundaries) */
 export function flushProtocol() {
   if (!_protocolDirty || !_protocolCache) return;
-  if (!existsSync(PROTOCOL_DIR)) mkdirSync(PROTOCOL_DIR, { recursive: true });
+  mkdirSync(PROTOCOL_DIR, { recursive: true });
   atomicWriteSync(PROTOCOL_FILE, JSON.stringify(_protocolCache, null, 2));
   _protocolDirty = false;
 }
@@ -296,9 +266,6 @@ export function resetCaches() {
   _protocolCache = null;
 }
 
-// ==========================================================================
-// PROJECT ARGS
-// ==========================================================================
 
 export interface Args {
   platform: 'firebase' | 'supabase' | 'vercel' | 'none';
@@ -324,9 +291,6 @@ export function loadArgs(): Args {
   }
 }
 
-// ==========================================================================
-// GOTCHAS
-// ==========================================================================
 
 interface GotchaSection {
   title: string;
@@ -396,7 +360,6 @@ export function getGotchasForPhase(
   const relevant = sections.filter((s) => s.phases.includes(phaseId));
   if (relevant.length === 0) return '';
 
-  // Skip feature-specific sections if feature not enabled
   const featureMap: Record<string, string> = {
     CRUD: 'crud',
     Functions: 'functions',
@@ -416,9 +379,6 @@ export function getGotchasForPhase(
     .join('\n\n---\n\n');
 }
 
-// ==========================================================================
-// PATH SAFETY
-// ==========================================================================
 
 /** Resolve a file path relative to project root and verify it stays within bounds */
 export function safePath(filePath: string): string | null {
@@ -433,9 +393,6 @@ export function safePath(filePath: string): string | null {
   return normalizedResolved;
 }
 
-// ==========================================================================
-// LESSONS (tagged, filtered, scored)
-// ==========================================================================
 
 /** Confidence half-life in days — confidence halves every 90 days without revalidation */
 const LESSON_HALF_LIFE_DAYS = 90;
@@ -479,12 +436,11 @@ function computeConfidence(score: {
   harmful: number;
   lastSeen: string | null;
 }): number {
-  if (score.lastSeen === null) return 0.5; // legacy entry, neutral confidence
+  if (score.lastSeen === null) return 0.5;
   const daysAgo =
     (Date.now() - new Date(score.lastSeen).getTime()) / (1000 * 60 * 60 * 24);
   const decayFactor = Math.pow(0.5, daysAgo / LESSON_HALF_LIFE_DAYS);
   const rawScore = score.helpful - score.harmful * HARMFUL_MULTIPLIER;
-  // Normalize: map raw to 0..1 range, then apply decay
   const base =
     rawScore >= 0
       ? 0.5 + Math.min(rawScore / 10, 0.5)
@@ -508,6 +464,9 @@ function computeStatus(score: {
 }
 
 /** Strip the scoring suffix from a lesson line for display */
+/** Leading `[date] [Phase N: NAME][tags]` brackets of a lesson line. */
+const LESSON_PREFIX = /^- (?:\[[^\]]*\]\s*)+/;
+
 function stripScoreSuffix(line: string): string {
   return line.replace(/\s*\{helpful:\d+,harmful:\d+,lastSeen:[^}]+\}$/, '');
 }
@@ -545,18 +504,18 @@ export function readLessons(filter?: {
       continue;
     }
 
-    // Confidence decay filter
     const score = parseLessonScore(line);
     const confidence = computeConfidence(score);
-    if (confidence < MIN_CONFIDENCE) continue; // stale, skip
-    if (score.status === 'deprecated') continue; // explicitly deprecated
+    if (confidence < MIN_CONFIDENCE) continue;
+    if (score.status === 'deprecated') continue;
 
-    // Extract phase number from [Phase N: NAME]
     const phaseMatch = line.match(/\[Phase (\d+):/);
     const linePhase = phaseMatch ? parseInt(phaseMatch[1]!) : null;
 
-    // Extract custom tags: bracket groups that aren't date or Phase
-    const allBrackets = [...line.matchAll(/\[([^\]]*)\]/g)].map((m) => m[1]!);
+    const prefix = line.match(LESSON_PREFIX)?.[0] ?? '';
+    const allBrackets = [...prefix.matchAll(/\[([^\]]*)\]/g)].map(
+      (m) => m[1]!
+    );
     const customTags = allBrackets
       .filter(
         (b) =>
@@ -576,17 +535,8 @@ export function readLessons(filter?: {
       !!filter.module && customTags.includes(filter.module.toLowerCase());
 
     if (isUntagged || phaseRelevant || moduleRelevant) {
-      // Anti-pattern lessons get PITFALL prefix
       if (score.status === 'anti-pattern') {
-        const stripped = stripScoreSuffix(line);
-        const lessonText = stripped.replace(
-          /^- \[[^\]]*\](\[[^\]]*\])*\s*/,
-          ''
-        );
-        const prefix = stripped.substring(
-          0,
-          stripped.length - lessonText.length
-        );
+        const lessonText = stripScoreSuffix(line).slice(prefix.length);
         result.push(`${prefix}PITFALL: ${lessonText}`);
       } else {
         result.push(stripScoreSuffix(line));
@@ -610,7 +560,7 @@ export function appendLesson(
   const scoreSuffix = ` {helpful:0,harmful:0,lastSeen:${today},status:candidate}`;
   const entry = `\n- [${today}]${phaseTag}${tagStr} ${lesson}${scoreSuffix}`;
   try {
-    if (!existsSync(PROTOCOL_DIR)) mkdirSync(PROTOCOL_DIR, { recursive: true });
+    mkdirSync(PROTOCOL_DIR, { recursive: true });
     if (!existsSync(LESSONS_FILE)) {
       writeFileSync(LESSONS_FILE, '# Lessons Learned\n' + entry);
     } else {
@@ -654,7 +604,6 @@ export function scoreLesson(
     const status = computeStatus(score);
     newStatus = status;
 
-    // Anti-pattern conversion: invert the lesson
     lines[i] = updateScoreSuffix(lines[i]!, {
       helpful: score.helpful,
       harmful: score.harmful,
@@ -671,9 +620,6 @@ export function scoreLesson(
   return { found, newStatus };
 }
 
-// ==========================================================================
-// COVERAGE GATE
-// ==========================================================================
 
 const COVERAGE_BASELINE_FILE = join(PROTOCOL_DIR, 'coverage-baseline.json');
 
@@ -690,7 +636,6 @@ function parseCoverageSummary(): {
   branches: number;
   functions: number;
 } | null {
-  // Try JSON summary first (vitest --coverage produces this)
   const jsonPath = join(PROJECT_ROOT, 'coverage', 'coverage-summary.json');
   if (existsSync(jsonPath)) {
     try {
@@ -704,11 +649,9 @@ function parseCoverageSummary(): {
         };
       }
     } catch {
-      /* fall through to LCOV */
     }
   }
 
-  // Fallback: parse lcov.info
   const lcovPath = join(PROJECT_ROOT, 'coverage', 'lcov.info');
   if (!existsSync(lcovPath)) return null;
 
@@ -757,7 +700,7 @@ function saveCoverageBaseline(coverage: {
   branches: number;
   functions: number;
 }) {
-  if (!existsSync(PROTOCOL_DIR)) mkdirSync(PROTOCOL_DIR, { recursive: true });
+  mkdirSync(PROTOCOL_DIR, { recursive: true });
   const baseline: CoverageBaseline = {
     ...coverage,
     timestamp: new Date().toISOString(),
@@ -772,11 +715,10 @@ function saveCoverageBaseline(coverage: {
  */
 export function checkCoverageGate(): string | null {
   const current = parseCoverageSummary();
-  if (!current) return null; // no coverage data, skip
+  if (!current) return null;
 
   const baseline = loadCoverageBaseline();
   if (!baseline) {
-    // First run — set baseline, no gate
     saveCoverageBaseline(current);
     return `- Coverage baseline set: ${current.lines.toFixed(1)}% lines, ${current.branches.toFixed(1)}% branches, ${current.functions.toFixed(1)}% functions`;
   }
@@ -802,14 +744,10 @@ export function checkCoverageGate(): string | null {
     return `- BLOCKED: Test coverage decreased:\n  ${drops.join('\n  ')}\n  Run tests with coverage and add tests for new code.`;
   }
 
-  // Coverage maintained or improved — update baseline
   saveCoverageBaseline(current);
   return null;
 }
 
-// ==========================================================================
-// IMPLEMENTATION PROGRESS
-// ==========================================================================
 
 export interface ProgressStats {
   total: number;
@@ -830,7 +768,7 @@ export function readImplementation(): string | null {
 }
 
 export function writeImplementation(content: string) {
-  if (!existsSync(PROTOCOL_DIR)) mkdirSync(PROTOCOL_DIR, { recursive: true });
+  mkdirSync(PROTOCOL_DIR, { recursive: true });
   atomicWriteSync(IMPLEMENTATION_FILE, content);
 }
 
@@ -845,7 +783,6 @@ export function parseProgress(
   let totalDone = 0;
   let totalItems = 0;
 
-  // Collect section-level stats
   for (const line of lines) {
     if (/^###?\s/.test(line) && !line.startsWith('# Implementation')) {
       if (currentSection) sections.push(currentSection);
@@ -863,7 +800,6 @@ export function parseProgress(
   }
   if (currentSection) sections.push(currentSection);
 
-  // Filter to specific section if requested
   let filtered = content;
   if (sectionFilter) {
     const filterLower = sectionFilter.toLowerCase();
@@ -931,21 +867,18 @@ export function generateFromSpec():
     },
   ];
 
-  // Extract entities from spec
   const entityMatches = spec.matchAll(/### Entity:\s*\[?(\w+)\]?/g);
   const entities: string[] = [];
   for (const m of entityMatches) {
     if (m[1] && m[1] !== 'Name') entities.push(m[1]);
   }
 
-  // Extract pages from spec
   const pageMatches = spec.matchAll(/\|\s*`?\/[\w-]*`?\s*\|\s*(\w+Page)\s*\|/g);
   const pages: string[] = [];
   for (const m of pageMatches) {
     if (m[1]) pages.push(m[1]);
   }
 
-  // Build phase sections
   sections.push({
     title: 'Phase 1: SCAFFOLD',
     items:
@@ -1001,9 +934,6 @@ export function updateImplementationPhase(phaseId: number, phaseName: string) {
   }
 }
 
-// ==========================================================================
-// CAPTAIN'S LOG
-// ==========================================================================
 
 export interface CaptainLogEntry {
   id: number;
@@ -1038,7 +968,6 @@ export function readCaptainLog(): CaptainLog {
     started: new Date().toISOString().split('T')[0]!,
     sessions: [],
   });
-  // Try main file, then .tmp fallback (crash recovery)
   for (const path of [CAPTAIN_LOG_FILE, CAPTAIN_LOG_FILE + '.tmp']) {
     if (!existsSync(path)) continue;
     try {
@@ -1053,7 +982,7 @@ export function readCaptainLog(): CaptainLog {
 export function addLogEntry(entry: CaptainLogEntry) {
   const log = readCaptainLog();
   log.sessions.push(entry);
-  if (!existsSync(PROTOCOL_DIR)) mkdirSync(PROTOCOL_DIR, { recursive: true });
+  mkdirSync(PROTOCOL_DIR, { recursive: true });
   atomicWriteSync(CAPTAIN_LOG_FILE, JSON.stringify(log, null, 2));
 }
 
@@ -1065,7 +994,6 @@ export function addLogEntry(entry: CaptainLogEntry) {
 export function flushSessionToCaptainLog() {
   const protocol = getProtocol();
 
-  // Nothing to flush if no tool calls were made
   const totalCalls = protocol.toolCallCounts
     ? Object.values(protocol.toolCallCounts).reduce((a, b) => a + b, 0)
     : 0;
@@ -1102,18 +1030,14 @@ export function flushSessionToCaptainLog() {
 
   addLogEntry(entry);
 
-  // Reset counters (but keep phase state — it may resume)
   protocol.toolCallCounts = undefined;
   protocol.lessonsRecorded = undefined;
   protocol.lessonsScored = undefined;
   protocol.pendingLogData = undefined;
   saveProtocol(protocol);
-  flushProtocol(); // Phase boundary — persist to disk
+  flushProtocol();
 }
 
-// ==========================================================================
-// SYMBOL INDEX
-// ==========================================================================
 
 export interface SymbolEntry {
   pkg: string;
@@ -1150,9 +1074,6 @@ export function getSymbolIndex(nodeModules: string): Map<string, SymbolEntry> {
     ...LOCAL_PACKAGES.filter((p) => !PRIORITY_PACKAGES.includes(p)),
   ];
 
-  // Per package: the pre-built symbol-index.json (generated by dn bundle) when it has one,
-  // else its .d.ts scanned from its build folder (slow on WSL2/Windows). Per package, not all
-  // or nothing: a package published without an index (functions before 2026-12-04) is still found.
   for (const pkgName of packagesToIndex) {
     const indexPath = findSymbolIndexFile(nodeModules, pkgName);
     if (indexPath) {
@@ -1168,10 +1089,8 @@ export function getSymbolIndex(nodeModules: string): Map<string, SymbolEntry> {
         }
         continue;
       } catch {
-        // Corrupted index file, fall through to the .d.ts scan
       }
     }
-    // Build folder: dist/, or lib/ (@donotdev/functions)
     const distPath = ['dist', 'lib']
       .map((dir) => join(nodeModules, pkgName, dir))
       .find((dir) => existsSync(dir));
@@ -1192,9 +1111,6 @@ export function getSymbolIndex(nodeModules: string): Map<string, SymbolEntry> {
   return _symbolIndex;
 }
 
-// ==========================================================================
-// FRAMEWORK PACKAGE REGISTRY
-// ==========================================================================
 
 /**
  * Every published @donotdev package a consumer imports (the tooling's `PUBLISHED_PACKAGES` minus
@@ -1212,12 +1128,13 @@ export const LOCAL_PACKAGES = [
   '@donotdev/billing',
   '@donotdev/oauth',
   '@donotdev/canvas',
+  '@donotdev/3d',
   '@donotdev/restcrud',
   '@donotdev/graphql',
   '@donotdev/testing',
   '@donotdev/demo',
   '@donotdev/firebase',
-  '@donotdev/supabase', // npm name; monorepo source is at packages/providers/supabase
+  '@donotdev/supabase',
   '@donotdev/functions',
   '@donotdev/security',
   '@donotdev/mcp-server',
@@ -1226,9 +1143,6 @@ export const LOCAL_PACKAGES = [
 export const GLOBAL_TOOLS = ['@donotdev/cli'];
 export const PACKAGES = [...LOCAL_PACKAGES, ...GLOBAL_TOOLS];
 
-// ==========================================================================
-// FILE DISCOVERY
-// ==========================================================================
 
 export function findNodeModules(): string | null {
   let dir = PROJECT_ROOT;
@@ -1250,10 +1164,24 @@ export function readGuideFile(dir: string, baseName: string): string | null {
   return null;
 }
 
+/** Markdown guides (`.md`, `.md.example`) under `root`, down to `maxDepth` folders. */
+export function listMarkdownFiles(root: string, maxDepth: number): string[] {
+  if (!existsSync(root)) return [];
+  const files: string[] = [];
+  for (const entry of readdirSync(root, { withFileTypes: true })) {
+    const path = join(root, entry.name);
+    if (entry.isDirectory()) {
+      if (maxDepth > 0) files.push(...listMarkdownFiles(path, maxDepth - 1));
+    } else if (/\.md(\.example)?$/.test(entry.name)) {
+      files.push(path);
+    }
+  }
+  return files;
+}
+
 function findDtsFiles(dir: string, maxDepth: number = 5): string[] {
   if (!existsSync(dir) || maxDepth <= 0) return [];
   const entries = readdirSync(dir);
-  // Files FIRST, then directories — barrel index.d.ts wins "first match" over deep files
   const files: string[] = [];
   const dirs: string[] = [];
   for (const entry of entries) {
@@ -1266,7 +1194,6 @@ function findDtsFiles(dir: string, maxDepth: number = 5): string[] {
         files.push(fullPath);
       }
     } catch {
-      // Skip inaccessible files
     }
   }
   for (const d of dirs) {
@@ -1301,7 +1228,6 @@ export function extractDefinition(
   name: string
 ): string | null {
   const escapedName = escapeRegExp(name);
-  // Step 1: Find the declaration WITHOUT JSDoc (avoids greedy [\s\S]*? spanning entire file)
   const declRegex = new RegExp(
     `(?:export\\s+)?(?:declare\\s+)?(?:interface|type|const|function|class)\\s+${escapedName}\\b`,
     'g'
@@ -1309,12 +1235,10 @@ export function extractDefinition(
   const declMatch = declRegex.exec(content);
   if (!declMatch) return null;
 
-  // Step 2: Look backward for an immediately preceding JSDoc block
   let headerStart = declMatch.index;
   const before = content.slice(0, declMatch.index);
   const jsdocEnd = before.lastIndexOf('*/');
   if (jsdocEnd !== -1) {
-    // Check only whitespace between */ and declaration
     const gap = before.slice(jsdocEnd + 2);
     if (/^\s*$/.test(gap)) {
       const jsdocStart = before.lastIndexOf('/**', jsdocEnd);
@@ -1323,17 +1247,14 @@ export function extractDefinition(
   }
   const afterHeader = declMatch.index + declMatch[0].length;
 
-  // Find the first '{' or ';' after the header to determine the shape
   const rest = content.slice(afterHeader);
   const braceIdx = rest.indexOf('{');
   const semiIdx = rest.indexOf(';');
 
-  // Statement terminated by ';' (e.g. type alias without braces)
   if (semiIdx !== -1 && (braceIdx === -1 || semiIdx < braceIdx)) {
     return content.slice(headerStart, afterHeader + semiIdx + 1).trim();
   }
 
-  // Brace-delimited body — use depth-counting extraction
   if (braceIdx !== -1) {
     const body = extractDefinitionBody(content, afterHeader + braceIdx);
     if (body)
@@ -1354,29 +1275,16 @@ export function getExports(content: string): string[] {
         .split(',')
         .map((n) => {
           const parts = n.trim().split(/\s+as\s+/);
-          // Use alias (after "as") if present, otherwise use the original name
           return (parts.length > 1 ? parts[1] : parts[0])?.trim();
         })
         .filter((n): n is string => !!n);
       exports.push(...names);
     }
   }
-  const interfaces = content.matchAll(
-    /export\s+(?:declare\s+)?interface\s+(\w+)/g
-  );
-  for (const m of interfaces) if (m[1]) exports.push(m[1]);
-  const types = content.matchAll(/export\s+(?:declare\s+)?type\s+(\w+)/g);
-  for (const m of types) if (m[1]) exports.push(m[1]);
-  const consts = content.matchAll(/export\s+(?:declare\s+)?const\s+(\w+)/g);
-  for (const m of consts) if (m[1]) exports.push(m[1]);
-  const functions = content.matchAll(
-    /export\s+(?:declare\s+)?function\s+(\w+)/g
-  );
-  for (const m of functions) if (m[1]) exports.push(m[1]);
-  const classes = content.matchAll(/export\s+(?:declare\s+)?class\s+(\w+)/g);
-  for (const m of classes) if (m[1]) exports.push(m[1]);
-  const defaults = content.matchAll(/export\s+default\s+(\w+)/g);
-  for (const m of defaults) if (m[1]) exports.push(m[1]);
+  for (const m of content.matchAll(
+    /export\s+(?:default|(?:declare\s+)?(?:interface|type|const|function|class))\s+(\w+)/g
+  ))
+    exports.push(m[1]!);
   return [...new Set(exports)].filter((n) => n && n !== 'default');
 }
 
@@ -1421,357 +1329,6 @@ export function loadContextForPhase(
   return null;
 }
 
-// ==========================================================================
-// CONVENTION CHECKS
-// ==========================================================================
-
-/** Native HTML tags → framework replacement guidance */
-export const HTML_ALTERNATIVES: Record<string, string> = {
-  div: 'Stack, Card, Section, or Box from @donotdev/components',
-  span: 'Text from @donotdev/components',
-  p: 'Text from @donotdev/components',
-  h1: 'Text level={1} from @donotdev/components',
-  h2: 'Text level={2} from @donotdev/components',
-  h3: 'Text level={3} from @donotdev/components',
-  h4: 'Text level={4} from @donotdev/components',
-  h5: 'Text level={5} from @donotdev/components',
-  h6: 'Text level={6} from @donotdev/components',
-  button: 'Button from @donotdev/components',
-  a: 'Link from @donotdev/components',
-  input: 'TextInput from @donotdev/components',
-  textarea: 'TextInput multiline from @donotdev/components',
-  select: 'Select from @donotdev/components',
-  form: 'Form from @donotdev/components',
-  table: 'DataTable from @donotdev/crud',
-  tr: 'DataTable from @donotdev/crud',
-  td: 'DataTable from @donotdev/crud',
-  th: 'DataTable from @donotdev/crud',
-  ul: 'List from @donotdev/components',
-  ol: 'List ordered from @donotdev/components',
-  li: 'List.Item from @donotdev/components',
-  img: 'Image from @donotdev/components',
-  section: 'Section from @donotdev/components',
-  nav: 'Navigation from @donotdev/ui',
-  header: 'Header from @donotdev/ui',
-  footer: 'Footer from @donotdev/ui',
-};
-
-const HTML_TAG_NAMES = Object.keys(HTML_ALTERNATIVES);
-
-/** Props that agents hallucinate — never exist on framework components */
-const DENIED_PROPS: { prop: string; components: string[]; message: string }[] =
-  [
-    {
-      prop: 'size',
-      components: ['Button', 'Text', 'Icon', 'Card', 'Stack', 'Badge'],
-      message:
-        '`size` is not a framework prop. Use `level` for Text, no size prop for Button/Card.',
-    },
-    {
-      prop: 'tone',
-      components: ['Button', 'Text', 'Badge', 'Alert'],
-      message: '`tone` is not a framework prop. Use `variant` instead.',
-    },
-    {
-      prop: 'color',
-      components: ['Button', 'Text', 'Icon', 'Badge', 'Card'],
-      message:
-        '`color` is not a framework prop. Colors come from theme/variant, not inline props.',
-    },
-    {
-      prop: 'padding',
-      components: ['Card', 'Stack', 'Section', 'Box'],
-      message:
-        '`padding` is not a framework prop. Use `spacing` tokens or framework layout props.',
-    },
-    {
-      prop: 'margin',
-      components: ['Card', 'Stack', 'Section', 'Box', 'Button', 'Text'],
-      message:
-        '`margin` is not a framework prop. Use `gap` on parent Stack or layout spacing.',
-    },
-    {
-      prop: 'spacing',
-      components: ['Card', 'Section', 'Box'],
-      message:
-        '`spacing` is not a prop on this component. Use `gap` on Stack or framework layout.',
-    },
-    {
-      prop: 'columns',
-      components: ['DataTable', 'Grid', 'List'],
-      message:
-        '`columns` is not a framework prop. Check lookup_symbol for the correct prop name.',
-    },
-    {
-      prop: 'background',
-      components: ['Card', 'Section', 'Box', 'Stack'],
-      message:
-        '`background` is not a framework prop. Use `variant` or theme tokens.',
-    },
-    {
-      prop: 'fields',
-      components: ['Form', 'DataTable', 'Card'],
-      message:
-        '`fields` is not a framework prop. Check lookup_symbol for the correct prop name.',
-    },
-  ];
-
-/** Tailwind utility class prefixes — detect className misuse */
-const TAILWIND_PREFIXES = [
-  'bg-',
-  'text-',
-  'p-',
-  'px-',
-  'py-',
-  'pt-',
-  'pb-',
-  'pl-',
-  'pr-',
-  'ps-',
-  'pe-',
-  'm-',
-  'mx-',
-  'my-',
-  'mt-',
-  'mb-',
-  'ml-',
-  'mr-',
-  'ms-',
-  'me-',
-  'flex',
-  'grid',
-  'w-',
-  'h-',
-  'min-w-',
-  'min-h-',
-  'max-w-',
-  'max-h-',
-  'gap-',
-  'space-',
-  'rounded-',
-  'border-',
-  'shadow-',
-  'opacity-',
-  'justify-',
-  'items-',
-  'self-',
-  'overflow-',
-  'z-',
-];
-
-/** Check a file for common convention violations */
-export function checkFileConventions(filePath: string): string[] {
-  const issues: string[] = [];
-  if (!existsSync(filePath)) return [`File not found: ${filePath}`];
-
-  const content = readFileSync(filePath, 'utf-8');
-  const lines = content.split('\n');
-  const fileName = filePath.split('/').pop() || '';
-
-  // Only check .tsx/.ts files
-  if (!fileName.endsWith('.tsx') && !fileName.endsWith('.ts')) return [];
-
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i]!;
-    const lineNum = i + 1;
-
-    // Inline styles — warn only, not a blocker.
-    // Dynamic inline styles are valid for live previews, user-chosen colors, etc.
-    // The line prefix "NOTE:" ensures it doesn't match the blocking regex ('- L').
-    if (/style\s*=\s*\{\{/.test(line)) {
-      issues.push(
-        `NOTE L${lineNum}: Inline style found. Prefer className or framework utilities when possible.`
-      );
-    }
-
-    // fontSize / font-size
-    if (
-      /fontSize|font-size/i.test(line) &&
-      !/\/\/|\/\*|\*/.test(line.trimStart().substring(0, 2))
-    ) {
-      issues.push(
-        `L${lineNum}: fontSize detected. Use Text level or Card title/subtitle props.`
-      );
-    }
-
-    // textAlign left/right (should be start/end for RTL)
-    if (
-      /text-align:\s*(left|right)|textAlign:\s*['"]?(left|right)/i.test(line)
-    ) {
-      issues.push(
-        `L${lineNum}: textAlign left/right detected. Use start/end for RTL support.`
-      );
-    }
-
-    // require()
-    if (
-      /\brequire\s*\(/.test(line) &&
-      !/\/\/|\/\*|\*/.test(line.trimStart().substring(0, 2))
-    ) {
-      issues.push(`L${lineNum}: require() found. Use ESM import.`);
-    }
-
-    // Manual date formatting
-    if (
-      /\.toLocaleDateString|\.toLocaleTimeString|new Intl\.DateTimeFormat/i.test(
-        line
-      )
-    ) {
-      issues.push(
-        `L${lineNum}: Manual date formatting. Use formatDate() from @donotdev/core.`
-      );
-    }
-
-    // Invalid size/gap tokens (Tailwind/Bootstrap conventions — not ours)
-    // Only check files that import @donotdev components
-    if (
-      /@donotdev\//.test(content) &&
-      /(?:gap|spacing|size)=["'](?:xs|sm|md|lg|xl|2xl)["']/.test(line)
-    ) {
-      issues.push(
-        `L${lineNum}: Invalid size token. DoNotDev uses none/tight/medium/large — not xs/sm/md/lg/xl.`
-      );
-    }
-
-    // --- New checks: only for .tsx files that import @donotdev, skip comment lines ---
-    const isComment = /\/\/|\/\*|\*/.test(line.trimStart().substring(0, 2));
-    if (
-      fileName.endsWith('.tsx') &&
-      /@donotdev\//.test(content) &&
-      !isComment
-    ) {
-      // a) Native HTML element detection
-      const htmlMatch = line.match(
-        /<(div|span|p|h[1-6]|button|a|input|textarea|select|form|table|tr|td|th|ul|ol|li|img|section|nav|header|footer)[\s>\/]/
-      );
-      if (htmlMatch) {
-        const tag = htmlMatch[1]!;
-        issues.push(
-          `L${lineNum}: Native <${tag}> detected. Use ${HTML_ALTERNATIVES[tag] ?? 'a framework component'} instead.`
-        );
-      }
-
-      // b) Hallucinated prop detection — only flag when prop is on the SAME
-      // JSX element as a framework component. Walk backwards from the prop line
-      // to find the opening <Component that this prop belongs to.
-      for (const denied of DENIED_PROPS) {
-        const propPattern = new RegExp(`\\b${denied.prop}\\s*=`);
-        if (propPattern.test(line)) {
-          // Find the JSX element this prop belongs to by walking back to the opening <
-          let ownerComponent: string | null = null;
-          for (let j = i; j >= Math.max(0, i - 5); j--) {
-            const openMatch = lines[j]!.match(/<([A-Z]\w+)\b/);
-            if (openMatch) {
-              ownerComponent = openMatch[1]!;
-              break;
-            }
-          }
-          // Only flag if the owner component is one of the denied targets
-          if (ownerComponent && denied.components.includes(ownerComponent)) {
-            issues.push(`L${lineNum}: ${denied.message}`);
-          }
-        }
-      }
-
-      // c) Tailwind className detection
-      const classNameMatch = line.match(/className="([^"]+)"/);
-      if (classNameMatch) {
-        const classValue = classNameMatch[1]!;
-        const tailwindHits = TAILWIND_PREFIXES.filter((prefix) =>
-          classValue
-            .split(/\s+/)
-            .some(
-              (cls) =>
-                cls.startsWith(prefix) || cls === prefix.replace(/-$/, '')
-            )
-        );
-        if (tailwindHits.length > 0) {
-          issues.push(
-            `L${lineNum}: Tailwind utility classes in className (${tailwindHits.join(', ')}). Use framework components and props instead.`
-          );
-        }
-      }
-    }
-  }
-
-  // Import order check (simplified)
-  const importLines = lines
-    .map((l, i) => ({ line: l, num: i + 1 }))
-    .filter(({ line }) => /^import\s/.test(line));
-
-  if (importLines.length > 1) {
-    let lastCategory = 0;
-    for (const { line, num } of importLines) {
-      let category = 4; // relative
-      if (/from\s+['"]react/.test(line)) category = 1;
-      else if (/from\s+['"]@donotdev\//.test(line)) category = 3;
-      else if (/from\s+['"][^.]/.test(line)) category = 2; // vendor
-
-      if (category < lastCategory) {
-        issues.push(
-          `L${num}: Import order violation. Expected: React > vendors > @donotdev > relative.`
-        );
-        break;
-      }
-      lastCategory = category;
-    }
-  }
-
-  return issues;
-}
-
-/** Scan a list of files for @donotdev component usage without prior lookup_symbol.
- *
- * ONLY checks components actually imported from @donotdev/* packages.
- * Skips: lucide-react icons, local components, TypeScript types/interfaces.
- */
-export function checkSymbolUsage(
-  files: string[],
-  lookedUpSymbols: string[]
-): string[] {
-  const warnings: string[] = [];
-
-  for (const filePath of files) {
-    if (!existsSync(filePath)) continue;
-    const content = readFileSync(filePath, 'utf-8');
-
-    // Check if file imports from @donotdev
-    if (!/@donotdev\//.test(content)) continue;
-
-    // Extract ONLY symbols imported from @donotdev/* packages
-    const donotdevImports = new Set<string>();
-    const importPattern =
-      /import\s+(?:type\s+)?{([^}]+)}\s+from\s+['"]@donotdev\/[^'"]+['"]/g;
-    for (const importMatch of content.matchAll(importPattern)) {
-      const symbols = importMatch[1]!.split(',').map((s) => s.trim());
-      for (const sym of symbols) {
-        // Handle "Foo as Bar" — track the original name
-        const name = sym.split(/\s+as\s+/)[0]!.trim();
-        if (name && /^[A-Z]/.test(name)) {
-          donotdevImports.add(name);
-        }
-      }
-    }
-
-    // Only check components that are actually from @donotdev
-    for (const componentName of donotdevImports) {
-      if (
-        !lookedUpSymbols.includes(componentName) &&
-        !lookedUpSymbols.includes(`${componentName}Props`)
-      ) {
-        warnings.push(
-          `${filePath}: <${componentName}> used but lookup_symbol("${componentName}") was never called. Props may be hallucinated.`
-        );
-      }
-    }
-  }
-
-  return [...new Set(warnings)];
-}
-
-// ==========================================================================
-// RUNTIME VALIDATION
-// ==========================================================================
 
 export function assertString(
   value: unknown,

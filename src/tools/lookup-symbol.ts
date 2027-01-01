@@ -1,5 +1,3 @@
-// packages/mcp-server/src/tools/lookup-symbol.ts
-
 import { readFileSync } from 'fs';
 
 import {
@@ -45,7 +43,6 @@ export function handler(args: Record<string, unknown> | undefined): ToolResult {
       isError: true,
     };
 
-  // Track the lookup
   const protocol = getProtocol();
   if (!protocol.lookedUpSymbols.includes(symbol)) {
     protocol.lookedUpSymbols.push(symbol);
@@ -59,7 +56,6 @@ export function handler(args: Record<string, unknown> | undefined): ToolResult {
       ? `@donotdev/${pkgArg.replace(/^@donotdev\//, '')}`
       : null;
 
-  // Build combined result: symbol + its props in one response
   const parts: string[] = [];
 
   const entry = resolveEntry(index, nodeModules, symbol, preferredPkg);
@@ -70,8 +66,6 @@ export function handler(args: Record<string, unknown> | undefined): ToolResult {
     );
   }
 
-  // A component lookup also returns its props. Polymorphic components declare
-  // `XProps = XOwnProps & Omit<native props>`: XOwnProps holds the real props.
   if (!symbol.endsWith('Props')) {
     for (const propsName of [`${symbol}Props`, `${symbol}OwnProps`]) {
       const propsEntry = resolveEntry(index, nodeModules, propsName, preferredPkg);
@@ -111,7 +105,6 @@ function resolveEntry(
       const raw = JSON.parse(readFileSync(idxPath, 'utf-8')) as Record<string, string>;
       if (raw[name]) return { pkg: preferredPkg, definition: raw[name] };
     } catch {
-      /* fall through to the merged entry */
     }
   }
   return entry;

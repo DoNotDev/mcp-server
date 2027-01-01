@@ -34,8 +34,6 @@ describe('getSymbolIndex', () => {
   const tmp = mkdtempSync(join(tmpdir(), 'dndev-symbols-'));
   afterAll(() => rmSync(tmp, { recursive: true, force: true }));
 
-  // Published functions before 2026-12-04: no index, declarations in lib/. Another package's
-  // index used to switch the .d.ts scan off for every package, so callJev was never found.
   it('scans the declarations of a package that has no index, next to packages that have one', () => {
     const write = (rel: string, content: string) => {
       const file = join(tmp, rel);
